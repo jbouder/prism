@@ -1,0 +1,197 @@
+'use client'
+
+import { useState } from 'react'
+import {
+  Users,
+  Eye,
+  Heart,
+  TrendingUp,
+  Download,
+  BarChart2,
+} from 'lucide-react'
+import Header from '@/components/layout/Header'
+import InsightCard from '@/components/social-tracker/InsightCard'
+import ReportBuilder from '@/components/social-tracker/ReportBuilder'
+import TrendChart from '@/components/social-tracker/TrendChart'
+import CompareChart from '@/components/social-tracker/CompareChart'
+import DistributionChart from '@/components/social-tracker/DistributionChart'
+import MetricsTable from '@/components/social-tracker/MetricsTable'
+import type {
+  AggregatedInsights,
+  Platform,
+  PlatformMetric,
+  ReportParams,
+} from '@/lib/types'
+import { PLATFORM_META } from '@/lib/types'
+import { runReport, fetchAggregatedInsights } from '@/lib/services/report.service'
+import { exportToExcel } from '@/lib/services/export.service'
+import { formatNumber, formatPercent } from '@/lib/utils/format'
+
+type CompareMetric = 'reach' | 'engagements' | 'impressions' | 'followers'
+const TREND_METRIC_OPTIONS = [
+  'impressions', 'reach', 'engagements', 'engagement_rate', 'followers',
+]
+
+export default function SocialTrackerPage() {
+  const [loading, setLoading]         = useState(false)
+  const [exporting, setExporting]     = useState(false)
+  const [metrics, setMetrics]         = useState<PlatformMetric[]>([])
+  const [insights, setInsights]       = useState<AggregatedInsights | null>(null)
+  const [lastParams, setLastParams]   = useState<ReportParams | null>(null)
+  const [trendMetric, setTrendMetric] = useState('impressions')
+  const [compareMetric, setCompareMetric] = useState<CompareMetric>('reach')
+
+  async function handleRunReport(params: ReportParams) {
+    setLoading(true)
+    try {
+      const [report, agg] = await Promise.all([
+        runReport(params),
+        fetchAggregatedInsights(params.platforms),
+      ])
+      setMetrics(report.metrics)
+      setInsights(agg)
+      setLastParams(params)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleExport() {
+    if (!insights || !lastParams) return
+    setExporting(true)
+    try {
+      await exportToExcel(metrics, insights, lastParams)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const activePlatforms: Platform[] = lastParams?.platforms ?? []
+
+  return (
+    <div className="flex flex-col">
+      <Header
+        title="Social Tracker"
+        subtitle="Aggregate analytics across your social platforms"
+        actions={
+          insights && (
+            <button
+              onClick={handleExport}
+              disabled={exporting}
+              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 transition-colors shadow-sm"
+            >
+              <Download className="h-4 w-4" />
+              {exporting ? 'Exporting…' : 'Export to Excel'}
+            </button>
+          )
+        }
+      />
+
+      <div className="flex-1 space-y-6 p-6">
+        {/* Insight Cards */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <InsightCard
+            label="Total Reach"
+            value={insights?.totalReach ?? 0}
+            delta={insights ? Math.round(insights.totalReach * 0.08) : undefined}
+            icon={<Eye className="h-5 w-5 text-indigo-600" />}
+            iconBg="bg-indigo-100"
+          />
+          <InsightCard
+            label="Total Engagements"
+            value={insights?.totalEngagements ?? 0}
+            delta={insights ? Math.round(insights.totalEngagements * 0.12) : undefined}
+            icon={<Heart className="h-5 w-5 text-rose-500" />}
+            iconBg="bg-rose-100"
+          />
+          <InsightCard
+            label="Avg. Engagement Rate"
+            value={insights?.avgEngagementRate ?? 0}
+            format="percent"
+            icon={<TrendingUp className="h-5 w-5 text-emerald-600" />}
+            iconBg="bg-emerald-100"
+          />
+          <InsightCard
+            label="Follower Growth"
+            value={insights?.totalFollowerGrowth ?? 0}
+            icon={<Users className="h-5 w-5 text-amber-600" />}
+            iconBg="bg-amber-100"
+          />
+        </div>
+
+        {/* Top Platform banner */}
+        {insights && (
+          <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50 px-5 py-3">
+            <BarChart2 className="h-5 w-5 text-indigo-600" />
+            <span className="text-sm font-medium text-indigo-800">
+              Top platform this period:{' '}
+              <strong>{PLATFORM_META[insights.topPlatform].label}</strong>
+              {' '}with {formatNumber(insights.byPlatform[insights.topPlatform]?.reach ?? 0)} reach
+            </span>
+          </div>
+        )}
+
+        {/* Report Builder */}
+        <ReportBuilder onRun={handleRunReport} loading={loading} />
+
+        {/* Charts row */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {/* Trend chart — takes 2/3 */}
+          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-2">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-gray-700">Trend Over Time</h3>
+              <select
+                value={trendMetric}
+                onChange={(e) => setTrendMetric(e.target.value)}
+                className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                {TREND_METRIC_OPTIONS.map((m) => (
+                  <option key={m} value={m}>
+                    {m.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <TrendChart
+              metrics={metrics}
+              selectedMetric={trendMetric}
+              platforms={activePlatforms}
+            />
+          </div>
+
+          {/* Distribution donut — 1/3 */}
+          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <h3 className="mb-4 text-sm font-semibold text-gray-700">Reach Distribution</h3>
+            <DistributionChart insights={insights} />
+          </div>
+        </div>
+
+        {/* Platform comparison bar chart */}
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-gray-700">Platform Comparison</h3>
+            <select
+              value={compareMetric}
+              onChange={(e) => setCompareMetric(e.target.value as CompareMetric)}
+              className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="reach">Reach</option>
+              <option value="engagements">Engagements</option>
+              <option value="impressions">Impressions</option>
+              <option value="followers">Followers</option>
+            </select>
+          </div>
+          <CompareChart insights={insights} metric={compareMetric} />
+        </div>
+
+        {/* Metrics table */}
+        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="border-b border-gray-200 px-5 py-4">
+            <h3 className="text-sm font-semibold text-gray-700">Metrics by Platform</h3>
+          </div>
+          <MetricsTable insights={insights} />
+        </div>
+      </div>
+    </div>
+  )
+}
