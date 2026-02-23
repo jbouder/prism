@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { AVAILABLE_METRICS, type Granularity, type Platform, type ReportParams } from '@/lib/types'
 import { cn } from '@/lib/utils/cn'
 import PlatformToggle from './PlatformToggle'
-import { Play } from 'lucide-react'
+import { Play, Clock } from 'lucide-react'
 import { subDays, format } from 'date-fns'
+import Link from 'next/link'
 
 const PRESETS = [
   { label: 'Last 7d',  days: 7 },
@@ -128,15 +129,24 @@ export default function ReportBuilder({ onRun, loading }: ReportBuilderProps) {
         </div>
       </div>
 
-      {/* Run */}
-      <button
-        onClick={handleRun}
-        disabled={loading}
-        className="flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
-      >
-        <Play className="h-3.5 w-3.5" />
-        {loading ? 'Running…' : 'Run Report'}
-      </button>
+      {/* Actions */}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={handleRun}
+          disabled={loading}
+          className="flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+        >
+          <Play className="h-3.5 w-3.5" />
+          {loading ? 'Running…' : 'Run Report'}
+        </button>
+        <Link
+          href="/social-tracker/history"
+          className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+        >
+          <Clock className="h-3.5 w-3.5" />
+          History
+        </Link>
+      </div>
     </div>
   )
 }

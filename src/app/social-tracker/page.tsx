@@ -54,12 +54,10 @@ function SocialTrackerDashboard() {
   const [compareMetric, setCompareMetric] = useState<CompareMetric>('reach')
   const [error, setError]                 = useState<string | null>(null)
 
-  // Load a historical report when ?reportId= is present
-  useEffect(() => {
-    if (!reportId) return
+  function loadReport(id: string) {
     setLoading(true)
     setError(null)
-    fetch(`/api/report/${reportId}`)
+    fetch(`/api/report/${id}`)
       .then((r) => r.json())
       .then(({ report }) => {
         if (!report) throw new Error('Report not found')
@@ -69,7 +67,23 @@ function SocialTrackerDashboard() {
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
+  }
+
+  // Load specific report from history link
+  useEffect(() => {
+    if (reportId) loadReport(reportId)
   }, [reportId])
+
+  // On first load with no reportId, load the most recent report if one exists
+  useEffect(() => {
+    if (reportId) return
+    fetch('/api/report')
+      .then((r) => r.json())
+      .then(({ reports }) => {
+        if (reports?.length) loadReport(reports[0].id)
+      })
+      .catch(() => {/* no history yet — silent */})
+  }, [])
 
   async function handleRunReport(params: ReportParams) {
     setLoading(true)
