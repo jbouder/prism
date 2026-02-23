@@ -9,7 +9,11 @@ import {
   TrendingUp,
   Download,
   BarChart2,
+  Play,
+  Clock,
+  X,
 } from 'lucide-react'
+import Link from 'next/link'
 import Header from '@/components/layout/Header'
 import InsightCard from '@/components/social-tracker/InsightCard'
 import ReportBuilder from '@/components/social-tracker/ReportBuilder'
@@ -45,6 +49,7 @@ function SocialTrackerDashboard() {
   const searchParams = useSearchParams()
   const reportId     = searchParams.get('reportId')
 
+  const [showBuilder, setShowBuilder]     = useState(false)
   const [loading, setLoading]             = useState(false)
   const [exporting, setExporting]         = useState(false)
   const [metrics, setMetrics]             = useState<PlatformMetric[]>([])
@@ -86,6 +91,7 @@ function SocialTrackerDashboard() {
   }, [])
 
   async function handleRunReport(params: ReportParams) {
+    setShowBuilder(false)
     setLoading(true)
     setError(null)
     try {
@@ -124,16 +130,32 @@ function SocialTrackerDashboard() {
         title="Social Tracker"
         subtitle="Aggregate analytics across your social platforms"
         actions={
-          insights && (
+          <>
             <button
-              onClick={handleExport}
-              disabled={exporting}
-              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 transition-colors shadow-sm"
+              onClick={() => setShowBuilder(true)}
+              className="flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors shadow-sm"
             >
-              <Download className="h-4 w-4" />
-              {exporting ? 'Exporting…' : 'Export to Excel'}
+              <Play className="h-3.5 w-3.5" />
+              Run Report
             </button>
-          )
+            <Link
+              href="/social-tracker/history"
+              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors shadow-sm"
+            >
+              <Clock className="h-3.5 w-3.5" />
+              History
+            </Link>
+            {insights && (
+              <button
+                onClick={handleExport}
+                disabled={exporting}
+                className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 transition-colors shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                {exporting ? 'Exporting…' : 'Export to Excel'}
+              </button>
+            )}
+          </>
         }
       />
 
@@ -144,51 +166,53 @@ function SocialTrackerDashboard() {
           </div>
         )}
 
-        {/* Insight Cards */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <InsightCard
-            label="Total Reach"
-            value={insights?.totalReach ?? 0}
-            delta={insights ? Math.round(insights.totalReach * 0.08) : undefined}
-            icon={<Eye className="h-5 w-5 text-indigo-600" />}
-            iconBg="bg-indigo-100"
-          />
-          <InsightCard
-            label="Total Engagements"
-            value={insights?.totalEngagements ?? 0}
-            delta={insights ? Math.round(insights.totalEngagements * 0.12) : undefined}
-            icon={<Heart className="h-5 w-5 text-rose-500" />}
-            iconBg="bg-rose-100"
-          />
-          <InsightCard
-            label="Avg. Engagement Rate"
-            value={insights?.avgEngagementRate ?? 0}
-            format="percent"
-            icon={<TrendingUp className="h-5 w-5 text-emerald-600" />}
-            iconBg="bg-emerald-100"
-          />
-          <InsightCard
-            label="Follower Growth"
-            value={insights?.totalFollowerGrowth ?? 0}
-            icon={<Users className="h-5 w-5 text-amber-600" />}
-            iconBg="bg-amber-100"
-          />
+        {/* Insight Cards + banner — dimmed while loading */}
+        <div className={loading ? 'pointer-events-none opacity-50 transition-opacity duration-150' : 'transition-opacity duration-150'}>
+          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+            <InsightCard
+              label="Total Reach"
+              value={insights?.totalReach ?? 0}
+              delta={insights ? Math.round(insights.totalReach * 0.08) : undefined}
+              icon={<Eye className="h-5 w-5 text-indigo-600" />}
+              iconBg="bg-indigo-100"
+            />
+            <InsightCard
+              label="Total Engagements"
+              value={insights?.totalEngagements ?? 0}
+              delta={insights ? Math.round(insights.totalEngagements * 0.12) : undefined}
+              icon={<Heart className="h-5 w-5 text-rose-500" />}
+              iconBg="bg-rose-100"
+            />
+            <InsightCard
+              label="Avg. Engagement Rate"
+              value={insights?.avgEngagementRate ?? 0}
+              format="percent"
+              icon={<TrendingUp className="h-5 w-5 text-emerald-600" />}
+              iconBg="bg-emerald-100"
+            />
+            <InsightCard
+              label="Follower Growth"
+              value={insights?.totalFollowerGrowth ?? 0}
+              icon={<Users className="h-5 w-5 text-amber-600" />}
+              iconBg="bg-amber-100"
+            />
+          </div>
+
+          {/* Top Platform banner */}
+          {insights && (
+            <div className="mt-6 flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50 px-5 py-3">
+              <BarChart2 className="h-5 w-5 text-indigo-600" />
+              <span className="text-sm font-medium text-indigo-800">
+                Top platform this period:{' '}
+                <strong>{PLATFORM_META[insights.topPlatform].label}</strong>
+                {' '}with {formatNumber(insights.byPlatform[insights.topPlatform]?.reach ?? 0)} reach
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Top Platform banner */}
-        {insights && (
-          <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50 px-5 py-3">
-            <BarChart2 className="h-5 w-5 text-indigo-600" />
-            <span className="text-sm font-medium text-indigo-800">
-              Top platform this period:{' '}
-              <strong>{PLATFORM_META[insights.topPlatform].label}</strong>
-              {' '}with {formatNumber(insights.byPlatform[insights.topPlatform]?.reach ?? 0)} reach
-            </span>
-          </div>
-        )}
-
-        {/* Report Builder */}
-        <ReportBuilder onRun={handleRunReport} loading={loading} />
+        {/* Charts + table — dimmed while loading */}
+        <div className={loading ? 'space-y-4 pointer-events-none opacity-50 transition-opacity duration-150' : 'space-y-4 transition-opacity duration-150'}>
 
         {/* Charts row */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -245,7 +269,32 @@ function SocialTrackerDashboard() {
           </div>
           <MetricsTable insights={insights} />
         </div>
+
+        </div>{/* end loading wrapper */}
       </div>
+
+      {/* Report Builder modal */}
+      {showBuilder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowBuilder(false) }}
+        >
+          <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <h2 className="text-base font-semibold text-gray-900">Build Report</h2>
+              <button
+                onClick={() => setShowBuilder(false)}
+                className="cursor-pointer rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-6">
+              <ReportBuilder onRun={handleRunReport} loading={loading} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

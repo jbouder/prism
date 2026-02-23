@@ -86,6 +86,10 @@ export function aggregateInsights(insightResults: InsightSummary[]): AggregatedI
   }
 }
 
+export async function deleteAllReports() {
+  return prisma.report.deleteMany({})
+}
+
 export async function listReports() {
   const rows = await prisma.report.findMany({
     orderBy: { createdAt: 'desc' },

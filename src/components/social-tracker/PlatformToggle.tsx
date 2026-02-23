@@ -28,7 +28,7 @@ export default function PlatformToggle({ selected, onChange }: PlatformTogglePro
             key={p}
             onClick={() => toggle(p)}
             className={cn(
-              'flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+              'cursor-pointer flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
               active
                 ? 'border-transparent text-white'
                 : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'

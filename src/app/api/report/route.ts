@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { runReport, fetchAggregatedInsights, listReports } from '@/lib/services/report.service'
+import { runReport, fetchAggregatedInsights, listReports, deleteAllReports } from '@/lib/services/report.service'
 import type { ReportParams } from '@/lib/types'
 
 // POST /api/report — run a new report and persist it
@@ -20,6 +20,17 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error('[POST /api/report]', err)
     return NextResponse.json({ error: 'Failed to run report' }, { status: 500 })
+  }
+}
+
+// DELETE /api/report — delete all reports
+export async function DELETE() {
+  try {
+    const { count } = await deleteAllReports()
+    return NextResponse.json({ deleted: count })
+  } catch (err) {
+    console.error('[DELETE /api/report]', err)
+    return NextResponse.json({ error: 'Failed to delete reports' }, { status: 500 })
   }
 }
 
