@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   Users,
   Eye,
@@ -23,9 +24,9 @@ import type {
   ReportParams,
 } from '@/lib/types'
 import { PLATFORM_META } from '@/lib/types'
-import { runReport, fetchAggregatedInsights } from '@/lib/services/report.service'
 import { exportToExcel } from '@/lib/services/export.service'
-import { formatNumber, formatPercent } from '@/lib/utils/format'
+import { formatNumber } from '@/lib/utils/format'
+import { aggregateInsights } from '@/lib/utils/aggregate'
 
 type CompareMetric = 'reach' | 'engagements' | 'impressions' | 'followers'
 const TREND_METRIC_OPTIONS = [
@@ -33,24 +34,59 @@ const TREND_METRIC_OPTIONS = [
 ]
 
 export default function SocialTrackerPage() {
-  const [loading, setLoading]         = useState(false)
-  const [exporting, setExporting]     = useState(false)
-  const [metrics, setMetrics]         = useState<PlatformMetric[]>([])
-  const [insights, setInsights]       = useState<AggregatedInsights | null>(null)
-  const [lastParams, setLastParams]   = useState<ReportParams | null>(null)
-  const [trendMetric, setTrendMetric] = useState('impressions')
+  return (
+    <Suspense>
+      <SocialTrackerDashboard />
+    </Suspense>
+  )
+}
+
+function SocialTrackerDashboard() {
+  const searchParams = useSearchParams()
+  const reportId     = searchParams.get('reportId')
+
+  const [loading, setLoading]             = useState(false)
+  const [exporting, setExporting]         = useState(false)
+  const [metrics, setMetrics]             = useState<PlatformMetric[]>([])
+  const [insights, setInsights]           = useState<AggregatedInsights | null>(null)
+  const [lastParams, setLastParams]       = useState<ReportParams | null>(null)
+  const [trendMetric, setTrendMetric]     = useState('impressions')
   const [compareMetric, setCompareMetric] = useState<CompareMetric>('reach')
+  const [error, setError]                 = useState<string | null>(null)
+
+  // Load a historical report when ?reportId= is present
+  useEffect(() => {
+    if (!reportId) return
+    setLoading(true)
+    setError(null)
+    fetch(`/api/report/${reportId}`)
+      .then((r) => r.json())
+      .then(({ report }) => {
+        if (!report) throw new Error('Report not found')
+        setMetrics(report.metrics)
+        setInsights(aggregateInsights(report.insights))
+        setLastParams(report.params)
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false))
+  }, [reportId])
 
   async function handleRunReport(params: ReportParams) {
     setLoading(true)
+    setError(null)
     try {
-      const [report, agg] = await Promise.all([
-        runReport(params),
-        fetchAggregatedInsights(params.platforms),
-      ])
+      const res = await fetch('/api/report', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(params),
+      })
+      if (!res.ok) throw new Error(`Server error: ${res.status}`)
+      const { report, aggregated } = await res.json()
       setMetrics(report.metrics)
-      setInsights(agg)
+      setInsights(aggregated)
       setLastParams(params)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to run report')
     } finally {
       setLoading(false)
     }
@@ -88,6 +124,12 @@ export default function SocialTrackerPage() {
       />
 
       <div className="flex-1 space-y-6 p-6">
+        {error && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
         {/* Insight Cards */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <InsightCard
@@ -136,7 +178,6 @@ export default function SocialTrackerPage() {
 
         {/* Charts row */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* Trend chart — takes 2/3 */}
           <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-2">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-gray-700">Trend Over Time</h3>
@@ -159,7 +200,6 @@ export default function SocialTrackerPage() {
             />
           </div>
 
-          {/* Distribution donut — 1/3 */}
           <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="mb-4 text-sm font-semibold text-gray-700">Reach Distribution</h3>
             <DistributionChart insights={insights} />

@@ -1,0 +1,24 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  // ReportParams — stored as JSON strings for SQLite simplicity
+  platforms   String // JSON: Platform[]
+  startDate   String
+  endDate     String
+  metrics     String // JSON: string[]
+  granularity String
+
+  // Results
+  metricsData  String // JSON: PlatformMetric[]
+  insightsData String // JSON: InsightSummary[]
+}
