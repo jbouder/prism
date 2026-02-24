@@ -86,6 +86,10 @@ export function aggregateInsights(insightResults: InsightSummary[]): AggregatedI
   }
 }
 
+export async function deleteReport(id: string) {
+  return prisma.report.delete({ where: { id } })
+}
+
 export async function deleteAllReports() {
   return prisma.report.deleteMany({})
 }

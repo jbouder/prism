@@ -1,10 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
 import type { Platform } from '@/lib/types'
 import { PLATFORM_META } from '@/lib/types'
-import { Clock, ChevronRight } from 'lucide-react'
+import { Clock, ChevronRight, Trash2 } from 'lucide-react'
 
 interface ReportSummary {
   id:          string
@@ -20,8 +21,33 @@ interface ReportHistoryTableProps {
   reports: ReportSummary[]
 }
 
-export default function ReportHistoryTable({ reports }: ReportHistoryTableProps) {
+export default function ReportHistoryTable({ reports: initial }: ReportHistoryTableProps) {
   const router = useRouter()
+  const [reports,    setReports]    = useState(initial)
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [deleting,   setDeleting]   = useState<string | null>(null)
+
+  function handleDeleteClick(e: React.MouseEvent, id: string) {
+    e.stopPropagation()
+    setConfirming(id)
+  }
+
+  function handleCancel(e: React.MouseEvent) {
+    e.stopPropagation()
+    setConfirming(null)
+  }
+
+  async function handleConfirm(e: React.MouseEvent, id: string) {
+    e.stopPropagation()
+    setConfirming(null)
+    setDeleting(id)
+    try {
+      const res = await fetch(`/api/report/${id}`, { method: 'DELETE' })
+      if (res.ok) setReports((prev) => prev.filter((r) => r.id !== id))
+    } finally {
+      setDeleting(null)
+    }
+  }
 
   if (!reports.length) {
     return (
@@ -55,7 +81,7 @@ export default function ReportHistoryTable({ reports }: ReportHistoryTableProps)
             <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
               Granularity
             </th>
-            <th className="w-10" />
+            <th className="w-20" />
           </tr>
         </thead>
         <tbody>
@@ -90,8 +116,39 @@ export default function ReportHistoryTable({ reports }: ReportHistoryTableProps)
                 {r.metrics.length > 3 && ` +${r.metrics.length - 3}`}
               </td>
               <td className="px-5 py-3 text-gray-500 capitalize">{r.granularity}</td>
-              <td className="px-3 py-3 text-gray-400">
-                <ChevronRight className="h-4 w-4" />
+              <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-end gap-2">
+                  {confirming === r.id ? (
+                    <>
+                      <span className="text-xs text-gray-500 whitespace-nowrap">Delete?</span>
+                      <button
+                        onClick={(e) => handleConfirm(e, r.id)}
+                        disabled={deleting === r.id}
+                        className="cursor-pointer rounded px-2 py-0.5 text-xs font-medium text-white bg-red-500 hover:bg-red-600 disabled:opacity-50 transition-colors"
+                      >
+                        Yes
+                      </button>
+                      <button
+                        onClick={handleCancel}
+                        className="cursor-pointer rounded px-2 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+                      >
+                        No
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        onClick={(e) => handleDeleteClick(e, r.id)}
+                        disabled={deleting === r.id}
+                        className="cursor-pointer rounded p-1 text-gray-300 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 transition-colors"
+                        title="Delete report"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                      <ChevronRight className="h-4 w-4 text-gray-400" />
+                    </>
+                  )}
+                </div>
               </td>
             </tr>
           ))}

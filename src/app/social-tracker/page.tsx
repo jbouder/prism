@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import Header from '@/components/layout/Header'
+import PlatformConnections from '@/components/social-tracker/PlatformConnections'
 import InsightCard from '@/components/social-tracker/InsightCard'
 import ReportBuilder from '@/components/social-tracker/ReportBuilder'
 import TrendChart from '@/components/social-tracker/TrendChart'
@@ -34,7 +35,7 @@ import { aggregateInsights } from '@/lib/utils/aggregate'
 
 type CompareMetric = 'reach' | 'engagements' | 'impressions' | 'followers'
 const TREND_METRIC_OPTIONS = [
-  'impressions', 'reach', 'engagements', 'engagement_rate', 'followers',
+  'followers', 'impressions', 'reach', 'engagements', 'engagement_rate',
 ]
 
 export default function SocialTrackerPage() {
@@ -55,8 +56,8 @@ function SocialTrackerDashboard() {
   const [metrics, setMetrics]             = useState<PlatformMetric[]>([])
   const [insights, setInsights]           = useState<AggregatedInsights | null>(null)
   const [lastParams, setLastParams]       = useState<ReportParams | null>(null)
-  const [trendMetric, setTrendMetric]     = useState('impressions')
-  const [compareMetric, setCompareMetric] = useState<CompareMetric>('reach')
+  const [trendMetric, setTrendMetric]     = useState('followers')
+  const [compareMetric, setCompareMetric] = useState<CompareMetric>('followers')
   const [error, setError]                 = useState<string | null>(null)
 
   function loadReport(id: string) {
@@ -253,10 +254,10 @@ function SocialTrackerDashboard() {
               onChange={(e) => setCompareMetric(e.target.value as CompareMetric)}
               className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
+              <option value="followers">Followers</option>
               <option value="reach">Reach</option>
               <option value="engagements">Engagements</option>
               <option value="impressions">Impressions</option>
-              <option value="followers">Followers</option>
             </select>
           </div>
           <CompareChart insights={insights} metric={compareMetric} />

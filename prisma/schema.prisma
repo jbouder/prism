@@ -22,3 +22,4 @@ model Report {
   metricsData  String // JSON: PlatformMetric[]
   insightsData String // JSON: InsightSummary[]
 }
+

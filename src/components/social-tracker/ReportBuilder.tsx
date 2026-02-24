@@ -28,7 +28,7 @@ export default function ReportBuilder({ onRun, loading }: ReportBuilderProps) {
   const [startDate, setStartDate] = useState(format(subDays(today, 30), 'yyyy-MM-dd'))
   const [endDate, setEndDate]     = useState(format(today, 'yyyy-MM-dd'))
   const [metrics, setMetrics]     = useState<string[]>(DEFAULT_METRICS)
-  const [granularity, setGranularity] = useState<Granularity>('month')
+  const [granularity, setGranularity] = useState<Granularity>('day')
 
   function applyPreset(days: number) {
     setStartDate(format(subDays(today, days), 'yyyy-MM-dd'))
